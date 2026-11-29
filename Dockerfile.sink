@@ -1,0 +1,7 @@
+FROM python:3.11-slim-bookworm
+
+RUN pip install --no-cache-dir fastapi uvicorn
+WORKDIR /app
+COPY dev/callback_sink.py /app/callback_sink.py
+EXPOSE 8090
+CMD ["python", "callback_sink.py"]

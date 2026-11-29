@@ -1,0 +1,25 @@
+# Development callback receiver. It is not part of the motion-analysis image.
+services:
+  motion-analysis:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8099:8099"
+    environment:
+      MOTION_CONFIG: /app/config/analysis.yaml
+      MOTION__RUNTIME__PROVIDER: cpu
+      MOTION__CALLBACK__URL: http://callback-sink:8090/callback
+      MOTION_IN_DOCKER: "1"
+    volumes:
+      - ./config:/app/config:ro
+      - ./models:/app/models:ro
+    depends_on:
+      - callback-sink
+
+  callback-sink:
+    build:
+      context: .
+      dockerfile: Dockerfile.sink
+    ports:
+      - "8090:8090"

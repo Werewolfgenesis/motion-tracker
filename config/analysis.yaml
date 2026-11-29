@@ -1,0 +1,92 @@
+# One file selects the models, the ONNX Runtime provider, and the element thresholds.
+# Docker sets MOTION__RUNTIME__PROVIDER=cpu. A native macOS measurement sets coreml.
+# Restart the process after editing this file.
+
+schema_version: "1"
+
+runtime:
+  # cpu | coreml | cuda
+  # coreml runs only in a Python process started directly on macOS.
+  # cuda is accepted here and used when a later CUDA image provides the provider.
+  provider: cpu
+  intra_op_threads: 0
+  max_queued_jobs: 2
+  max_queued_jobs_per_tenant: 1
+  download_concurrency: 2
+
+server:
+  host: 0.0.0.0
+  port: 8099
+
+video:
+  download_timeout_seconds: 120
+  max_bytes: 1073741824
+  frame_stride: 1
+  temp_dir: /tmp/motion-analysis
+
+models:
+  detector:
+    adapter: yolox
+    version: yolox_l
+    # Height, width. rtmlib's YOLOX uses that order.
+    path: models/yolox_l.onnx
+    url: https://huggingface.co/fashn-ai/DWPose/resolve/main/yolox_l.onnx
+    sha256: 7860ae79de6c89a3c1eb72ae9a2756c0ccfbe04b7791bb5880afabd97855a411
+    input_size: [640, 640]
+    score_threshold: 0.3
+    nms_threshold: 0.45
+  tracker:
+    version: bytetrack
+    track_activation_threshold: 0.25
+    lost_track_buffer: 30
+    minimum_matching_threshold: 0.8
+    frame_rate: 30
+  pose:
+    adapter: rtmpose_wholebody
+    version: dw-ll_ucoco_384
+    # Width, height. rtmlib's RTMPose uses that order.
+    # 288 x 384 is the spec's 384 (height) x 288 (width) crop.
+    path: models/dw-ll_ucoco_384.onnx
+    url: https://huggingface.co/fashn-ai/DWPose/resolve/main/dw-ll_ucoco_384.onnx
+    sha256: 724f4ff2439ed61afb86fb8a1951ec39c6220682803b4a8bd4f598cd913b1843
+    input_size: [288, 384]
+    min_keypoint_confidence: 0.3
+
+subject:
+  min_presence_ratio: 0.2
+  ambiguity_iou: 0.3
+
+elements:
+  enabled:
+    - split_leap
+  split_leap:
+    min_airborne_ms: 150
+    min_leg_separation_deg: 90
+    review_confidence: 0.4
+    airborne_clearance_ratio: 0.12
+    min_leg_length_px: 20
+    min_clearance_px: 8
+    floor_percentile: 90
+    max_gap_ms: 100
+
+callback:
+  url: http://callback-sink:8090/callback
+  token: ""
+  timeout_seconds: 20
+  retries: 3
+
+# Development clients. Replace the keys before exposing the port.
+# A client may be called back only on the hosts listed here.
+tenants:
+  - id: local
+    api_key: local-dev
+    callback_hosts:
+      - callback-sink
+      - 127.0.0.1
+      - localhost
+    callback_secret: ""
+  - id: helti
+    api_key: helti-dev
+    callback_hosts:
+      - helti-be
+    callback_secret: ""
